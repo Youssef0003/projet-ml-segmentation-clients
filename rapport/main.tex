@@ -1,0 +1,327 @@
+\documentclass[11pt,a4paper]{report}
+
+% =========================================================
+% Paquets
+% =========================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+% Affiche l'image, qu'elle soit dans le dossier figures/ ou à côté de main.tex.
+% Si elle est introuvable, affiche un cadre « image à ajouter » au lieu d'une erreur.
+\newcommand{\image}[3]{%
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{figures/#1}%
+      {\includegraphics[width=#2\textwidth]{figures/#1}}%
+      {\IfFileExists{#1}%
+        {\includegraphics[width=#2\textwidth]{#1}}%
+        {\fbox{\parbox{#2\textwidth}{\centering\vspace{2cm}Image à ajouter : \texttt{\detokenize{#1}}\vspace{2cm}}}}}
+    \caption{#3}
+  \end{figure}}
+
+% Mise en forme du code
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue},
+  commentstyle=\color{gray},
+  stringstyle=\color{teal},
+  breaklines=true,
+  frame=single,
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  showstringspaces=false,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {à}{{\`a}}1 {ê}{{\^e}}1 {ç}{{\c{c}}}1 {É}{{\'E}}1 {î}{{\^i}}1 {ô}{{\^o}}1 {â}{{\^a}}1 {ù}{{\`u}}1 {û}{{\^u}}1
+}
+
+% En-tête et pied de page
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{Machine Learning}
+\fancyhead[R]{Segmentation de clients}
+\fancyfoot[C]{\thepage}
+
+% =========================================================
+% Document
+% =========================================================
+\begin{document}
+
+% ---------------------------------------------------------
+% Page de garde
+% ---------------------------------------------------------
+\begin{titlepage}
+  \centering
+  {\large Université Paris 8\par}
+  {\large Master 1 Informatique et Ingénierie des Données\par}
+  \vspace{1cm}
+  {\large Module : Machine Learning\par}
+  \vspace{3cm}
+  {\Huge\bfseries Segmentation de clients et prédiction de la réponse à une campagne marketing\par}
+  \vspace{2cm}
+  {\Large Youssef Kassou\par}
+  \vfill
+  {\large Année universitaire 2026--2027\par}
+\end{titlepage}
+
+\tableofcontents
+
+% ---------------------------------------------------------
+\chapter{Introduction}
+% ---------------------------------------------------------
+
+\section{Contexte}
+Pour une entreprise, envoyer une campagne marketing à tous ses clients coûte cher et donne souvent peu de résultats : seule une petite partie des clients y répond. Mieux connaître ses clients permet de cibler les campagnes sur ceux qui ont le plus de chances d'y répondre, et d'adapter les offres à chaque profil.
+
+L'apprentissage automatique offre deux outils pour cela : la \textbf{segmentation}, qui regroupe les clients qui se ressemblent sans connaître leur comportement à l'avance (apprentissage non supervisé), et la \textbf{classification}, qui apprend à prédire si un client va répondre à partir des campagnes passées (apprentissage supervisé).
+
+\section{Problématique}
+Quels profils de clients peut-on identifier dans la base d'une entreprise, et lesquels ont le plus de chances de répondre à une campagne marketing ?
+
+\section{Objectifs}
+\begin{enumerate}
+  \item \textbf{Segmenter} les clients en groupes homogènes (apprentissage non supervisé : ACP, K-means, CAH).
+  \item \textbf{Prédire} si un client va répondre à la campagne (apprentissage supervisé : arbre de décision et Random Forest).
+  \item \textbf{Proposer} des actions marketing adaptées à chaque segment.
+\end{enumerate}
+
+% ---------------------------------------------------------
+\chapter{Les données}
+% ---------------------------------------------------------
+
+\section{Source}
+Le jeu de données \textit{Customer Personality Analysis} provient de Kaggle. Il contient 2\,240 clients décrits par 29 variables, dans le fichier \texttt{marketing\_campaign.csv} (séparateur : tabulation).
+
+\section{Description des variables}
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{lp{5.5cm}p{6cm}}
+    \toprule
+    Catégorie & Variables & Description \\
+    \midrule
+    Client      & Year\_Birth, Education, Marital\_Status, Income & Année de naissance, niveau d'études, situation familiale, revenu annuel \\
+    Foyer       & Kidhome, Teenhome & Nombre d'enfants et d'adolescents \\
+    Dépenses    & MntWines, MntMeatProducts, \dots & Montants dépensés sur 2 ans par catégorie de produits \\
+    Achats      & NumWebPurchases, NumStorePurchases, \dots & Nombre d'achats par canal (web, catalogue, magasin, promotions) \\
+    Campagnes   & AcceptedCmp1 à 5, Response & Acceptation des 5 campagnes précédentes et de la dernière (variable cible) \\
+    \bottomrule
+  \end{tabular}
+  \caption{Principales variables du jeu de données}
+\end{table}
+
+\section{Exploration}
+La variable cible \texttt{Response} est déséquilibrée : seuls 334 clients sur 2\,240 (environ 15\,\%) ont répondu à la dernière campagne.
+
+\image{histogrammes.png}{0.9}{Distribution des principales variables}
+
+Les histogrammes montrent des distributions asymétriques pour les dépenses : beaucoup de clients dépensent peu, et quelques-uns dépensent beaucoup. Ils ont aussi permis de repérer des valeurs aberrantes (des âges de plus de 110 ans et un revenu de 666\,666), traitées au chapitre suivant.
+
+\image{revenu_response.png}{0.7}{Revenu selon la réponse à la campagne}
+\image{profil_response.png}{0.8}{Profil des clients selon leur réponse à la campagne}
+
+La comparaison des deux groupes montre que les clients qui ont répondu à la campagne ont en moyenne un revenu plus élevé (60\,210 contre 50\,497), moins d'enfants, un achat plus récent (35 jours contre 52) et des dépenses nettement supérieures, en particulier en vin (503 contre 270) et en viande (294 contre 145). L'âge, les visites du site et les achats en promotion ne distinguent pas les deux groupes.
+
+% ---------------------------------------------------------
+\chapter{Préparation des données}
+% ---------------------------------------------------------
+
+\section{Nettoyage}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{lll}
+    \toprule
+    Problème & Traitement & Lignes concernées \\
+    \midrule
+    Revenus manquants & Suppression & 24 \\
+    Âges impossibles (plus de 100 ans) & Suppression & 3 \\
+    Revenu isolé (666\,666) & Suppression & 1 \\
+    Colonnes constantes et identifiant & Suppression des colonnes & -- \\
+    \bottomrule
+  \end{tabular}
+  \caption{Nettoyage des données}
+\end{table}
+Après nettoyage, le jeu contient 2\,212 clients.
+
+\section{Création de variables}
+Trois variables ont été créées :
+\begin{itemize}
+  \item \textbf{Age} : calculé par rapport à 2014, année de collecte des données (dernière date d'inscription) ;
+  \item \textbf{Depense\_totale} : somme des dépenses des six catégories de produits ;
+  \item \textbf{Anciennete} : nombre de jours entre l'inscription du client et la dernière inscription de la base.
+\end{itemize}
+Les variables texte (niveau d'études et situation familiale) ne sont pas utilisées par les modèles, qui ne travaillent que sur des variables numériques.
+
+\section{Division des données}
+Les données sont divisées en trois ensembles stratifiés selon \texttt{Response} :
+\begin{itemize}
+  \item entraînement : 1\,326 clients (60\,\%) ;
+  \item validation : 443 clients (20\,\%) ;
+  \item test : 443 clients (20\,\%).
+\end{itemize}
+Chaque ensemble contient environ 15\,\% de clients ayant répondu.
+
+% ---------------------------------------------------------
+\chapter{Segmentation des clients}
+% ---------------------------------------------------------
+
+\section{Analyse en composantes principales}
+La segmentation est réalisée sur 17 variables décrivant le profil et les habitudes d'achat des clients, standardisées pour que chacune ait le même poids. Les colonnes de réponse aux campagnes ne sont pas utilisées, afin de pouvoir étudier ensuite le lien entre les segments et la réponse.
+
+Les deux premiers axes de l'ACP conservent 49\,\% de l'information, et il en faut six pour dépasser 70\,\%. Le graphique en deux dimensions donne donc une idée de la structure des données sans la montrer entièrement. Il montre un groupe très dense de clients à gauche et un nuage plus étalé vers la droite, sans groupes nettement séparés.
+
+\image{acp.png}{0.7}{Clients projetés sur les deux premiers axes de l'ACP}
+
+\section{Choix du nombre de segments}
+\image{coude.png}{0.6}{Méthode du coude}
+\image{silhouette.png}{0.6}{Silhouette selon le nombre de segments}
+
+La silhouette est maximale pour $K = 2$ (0,286), puis vaut 0,224 pour $K = 3$ avant de chuter fortement à partir de $K = 4$ (0,148). La méthode du coude montre une cassure nette à $K = 3$ : au-delà, l'inertie intra-classe ne diminue plus que lentement. Nous retenons donc $K = 3$, qui offre une segmentation plus fine et plus exploitable pour une campagne marketing que $K = 2$.
+
+Les silhouettes restent faibles (inférieures à 0,3) : les clients forment plutôt un continuum que des groupes très séparés.
+
+\section{K-means et comparaison avec la CAH}
+\image{kmeans.png}{0.7}{Segments obtenus avec K-means ($K = 3$)}
+\image{dendrogramme.png}{0.8}{Dendrogramme (méthode de Ward)}
+
+Avec $K = 3$, K-means obtient une silhouette de 0,224 et une inertie intra-classe de 13\,939, soit une réduction de 38\,\% de la dispersion totale. La CAH avec la méthode de Ward obtient une silhouette proche (0,212). Le dendrogramme présente un saut important entre 43 et 59, ce qui correspond à une coupure en trois groupes.
+
+Le tableau croisé des deux méthodes montre que 87,5\,\% des clients sont classés dans le même segment : les segments obtenus sont donc robustes.
+
+\section{Profil des segments}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{lrrr}
+    \toprule
+    & Segment 0 & Segment 1 & Segment 2 \\
+    \midrule
+    Nombre de clients   & 634 & 335 & 357 \\
+    Revenu moyen        & 35\,158 & 76\,048 & 57\,995 \\
+    Enfants (Kidhome)   & 0,8 & 0,0 & 0,2 \\
+    Adolescents (Teenhome) & 0,5 & 0,2 & 0,9 \\
+    Dépenses en vin     & 44 & 585 & 491 \\
+    Achats en promotion & 2,1 & 1,3 & 3,7 \\
+    Taux de réponse     & 9,3\,\% & 28,7\,\% & 12,3\,\% \\
+    \bottomrule
+  \end{tabular}
+  \caption{Profil moyen des trois segments}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Segment 0 -- Jeunes familles à petit budget} (48\,\% des clients) : revenu faible, jeunes enfants, très faibles dépenses. Ils visitent beaucoup le site mais achètent peu. Taux de réponse : 9,3\,\%.
+  \item \textbf{Segment 1 -- Clients aisés et gros acheteurs} (25\,\%) : revenu élevé, pas d'enfant, fortes dépenses dans toutes les catégories, achats par catalogue et en magasin, peu sensibles aux promotions. Taux de réponse : 28,7\,\%, trois fois plus que les autres segments.
+  \item \textbf{Segment 2 -- Familles établies, chasseuses de promotions} (27\,\%) : revenu moyen, adolescents, clients les plus anciens, nombreux achats en ligne et en promotion. Taux de réponse : 12,3\,\%.
+\end{itemize}
+
+\textbf{Recommandations :} le segment 1 est la cible prioritaire des campagnes, avec des offres premium envoyées par catalogue. Le segment 2 est à cibler avec des promotions en ligne. Pour le segment 0, des offres d'entrée de gamme pourraient transformer leurs visites du site en achats.
+
+% ---------------------------------------------------------
+\chapter{Prédiction de la réponse à la campagne}
+% ---------------------------------------------------------
+
+Les deux modèles utilisent le paramètre \texttt{class\_weight="balanced"}, qui donne plus de poids aux clients ayant répondu, afin de compenser le déséquilibre de la cible (15\,\%). Ils sont entraînés sur l'ensemble d'entraînement, comparés sur la validation, et seul le meilleur est évalué sur le test.
+
+\section{Arbre de décision}
+Sans limite de profondeur, l'arbre atteint 18 niveaux, avec une accuracy de 99,3\,\% sur l'entraînement mais seulement 82,8\,\% sur la validation : il sur-apprend. Nous avons testé des profondeurs de 1 à 10 : la meilleure AUC sur la validation est obtenue avec une profondeur de 3 (0,780). La première question de l'arbre porte sur la dépense totale, suivie de l'ancienneté, de la récence et des campagnes précédentes.
+
+\image{arbre.png}{0.95}{Arbre de décision retenu (profondeur 3)}
+
+\section{Random Forest}
+Une première forêt de 100 arbres, sans limite de profondeur, obtient une accuracy de 99,3\,\% sur l'entraînement et de 87,1\,\% sur la validation : grâce au vote des arbres, elle sur-apprend moins qu'un arbre seul. Des forêts de 200 arbres ont ensuite été testées avec différentes profondeurs (3, 5, 7, 10 et sans limite) : la profondeur 7 donne la meilleure AUC sur la validation (0,876).
+
+Les variables les plus importantes sont la dépense totale, la récence et l'ancienneté, suivies des dépenses en vin et en viande et du revenu.
+
+\image{importances.png}{0.7}{Importance des variables (Random Forest)}
+
+\section{Comparaison des modèles}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{lccccc}
+    \toprule
+    Modèle & Accuracy & Précision & Rappel & F1 & AUC \\
+    \midrule
+    Arbre de décision     & 0,632 & 0,274 & 0,866 & 0,416 & 0,780 \\
+    Random Forest         & 0,824 & 0,443 & 0,642 & 0,524 & 0,876 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Comparaison des modèles sur l'ensemble de validation}
+\end{table}
+
+La Random Forest obtient la meilleure accuracy (0,824), la meilleure précision (0,443), la meilleure F1 (0,524) et la meilleure AUC (0,876) : c'est le modèle retenu. L'arbre de décision a un meilleur rappel (0,866), mais une précision très faible (0,274), car il signale presque tous les clients. Grâce au vote de ses 200 arbres, la forêt est plus fiable qu'un arbre seul.
+
+\section{Évaluation finale sur le test}
+Évaluée une seule fois sur l'ensemble de test, la Random Forest obtient une accuracy de 0,844, une précision de 0,489, un rappel de 0,642, une F1 de 0,555 et une AUC de 0,875. Ces résultats sont très proches de ceux de la validation (AUC de 0,876) : le modèle généralise bien.
+
+Sur les 443 clients du test, la forêt en signale 88, dont 43 ont réellement répondu ; elle retrouve 43 des 67 clients qui ont répondu.
+
+Concrètement, en ciblant les clients signalés par le modèle, l'entreprise toucherait 64\,\% des clients intéressés, avec un taux de réponse de 49\,\%, contre 15\,\% pour une campagne envoyée à tous les clients.
+
+% ---------------------------------------------------------
+\chapter{Discussion}
+% ---------------------------------------------------------
+
+\section{Résultats}
+Les deux approches donnent des conclusions cohérentes. La segmentation identifie un segment de clients aisés et gros acheteurs qui répond trois fois plus que les autres, et les modèles supervisés confirment que les dépenses, la récence des achats et l'ancienneté sont les meilleurs indicateurs de la réponse.
+
+\section{Limites}
+\begin{itemize}
+  \item La cible est déséquilibrée (15\,\% de réponses), ce qui rend la prédiction des clients qui répondent plus difficile.
+  \item Les silhouettes sont faibles : les clients ne forment pas des groupes très séparés.
+  \item Le jeu de données est de taille modeste (2\,212 clients) et date de 2014.
+  \item Le seuil de décision de 0,5 n'a pas été optimisé.
+\end{itemize}
+
+\section{Pistes d'amélioration}
+\begin{itemize}
+  \item Rééquilibrer les classes avec SMOTE, ou ajuster le seuil de décision selon le coût d'une campagne.
+  \item Régler les hyperparamètres par validation croisée.
+  \item Tester d'autres modèles, comme le gradient boosting.
+  \item Ajouter le numéro de segment comme variable des modèles supervisés.
+\end{itemize}
+
+% ---------------------------------------------------------
+\chapter{Conclusion}
+% ---------------------------------------------------------
+Ce projet a permis de segmenter les clients en trois profils et de prédire leur réponse à une campagne marketing. La Random Forest obtient une AUC de 0,875 sur le test et permettrait de multiplier par plus de trois le taux de réponse d'une campagne en ciblant les clients les plus prometteurs. Ces résultats peuvent aider l'entreprise à mieux cibler ses campagnes et à adapter ses offres à chaque segment de clientèle.
+
+% ---------------------------------------------------------
+\appendix
+\chapter{Livrables du projet}
+% ---------------------------------------------------------
+
+\section{Organisation des fichiers}
+\begin{lstlisting}[language={}, numbers=none]
+Projet_ML/
+|-- marketing_campaign.csv          (données brutes, Kaggle)
+|-- projet.py                       (exploration, nettoyage, segmentation, modèles)
+|-- donnees/
+|   |-- train.csv                   (fichier d'apprentissage)
+|   |-- validation.csv              (fichier de validation)
+|   |-- test.csv                    (fichier de test)
+|-- modeles/                        (modèles entraînés, format joblib)
+|-- figures/                        (graphiques du rapport)
+|-- README.md                       (présentation et instructions d'exécution)
+|-- requirements.txt                (bibliothèques Python nécessaires)
+|-- rapport/
+|   |-- rapport.pdf                 (ce rapport)
+|   |-- main.tex                    (source LaTeX)
+\end{lstlisting}
+
+\section{Exécution}
+\begin{lstlisting}[language=bash, numbers=none]
+pip install -r requirements.txt
+python3 projet.py
+\end{lstlisting}
+
+\end{document}
