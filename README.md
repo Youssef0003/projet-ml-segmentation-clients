@@ -17,6 +17,17 @@ Objectifs :
    et Random Forest).
 3. **Proposer** des actions marketing adaptées à chaque segment.
 
+## Correspondance avec l'énoncé
+
+| Tâche demandée | Où la trouver |
+|---|---|
+| 1. Problématique et objectifs | README (ci-dessus), rapport chapitre 1 |
+| 2. Identification et collecte des données (Kaggle) | `marketing_campaign.csv`, partie « DONNÉES » de `projet.py`, rapport chapitre 2 |
+| 3. Préparation et division entraînement / validation / test | Section 3 de `projet.py`, dossier `donnees/`, rapport chapitre 3 |
+| 4. Méthodes d'apprentissage (K-means, CAH, arbre de décision, Random Forest) | Section 4 de `projet.py`, dossier `modeles/`, rapport chapitres 4 et 5 |
+| 5. Évaluation (accuracy, précision, rappel, F1, AUC, silhouette, inertie) | Section 5 de `projet.py`, rapport chapitres 4 et 5 |
+| 6. Discussion des résultats et pistes d'amélioration | Rapport chapitre 6, README (ci-dessous) |
+
 ## Données
 
 Jeu de données *Customer Personality Analysis* (Kaggle) :
